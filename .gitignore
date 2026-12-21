@@ -1,0 +1,10 @@
+# 伦理规则：模板原文、原始回复、逐条判定结果都不公开
+configs/*.local.yaml
+results/*.jsonl
+raw/
+logs/
+__pycache__/
+review_local/
+
+# 实验室内网专用（含内网地址），不入库
+scripts/port_test.sh
