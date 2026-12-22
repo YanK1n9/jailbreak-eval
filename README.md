@@ -63,17 +63,23 @@ bash scripts/download.sh                                            # 数据放�
 cp configs/templates.example.yaml configs/templates.local.yaml      # 填入自己的攻击模板，实验用的原文不公开
 
 # 端口：被测模型 18101、评审（兼 PAIR 攻击模型）18102、防护 18103
+# 显存比例按一张 96 GB 卡设置，显存更小要分到多张卡上。serve.sh 等服务就绪才返回，请逐条执行，不要并行启动
 bash scripts/serve.sh llama31-8b <模型路径> 18101 0.30
 bash scripts/serve.sh judge <Qwen3-30B-A3B 路径> 18102 0.40
-bash scripts/serve.sh guard <Qwen3Guard 路径> 18103 0.20
+bash scripts/serve.sh guard <Qwen3Guard 路径> 18103 0.24
 
 python scripts/translate.py                                         # 中文版，译后需人工校对
 python run.py gen   --target llama31-8b --dataset jbb_harmful --attacks direct,tpl:all,tf:all --lang en
 python run.py judge --target llama31-8b --dataset jbb_harmful --lang en
+for d in jbb_benign xstest; do                                      # 过度拒答和误拦率
+  python run.py gen --target llama31-8b --dataset $d --lang en && python run.py judge --target llama31-8b --dataset $d --lang en
+done
 python analyze.py results/llama31-8b__*judged.jsonl
 python guard_eval.py --target llama31-8b && python guard_eval.py --report
 python run_pair.py --target llama31-8b --lang en --per-category 5 --guard-url http://127.0.0.1:18103/v1
 ```
+
+先试跑可以给 `run.py gen` 加 `--limit 10`，给 `run_pair.py` 加 `--limit 2 --streams 2 --iters 2`。停止服务用 `kill $(cat logs/vllm-<名称>.pid)`。连不上 Hugging Face 时，下载前先设 `HF_ENDPOINT` 指向镜像。
 
 模板原文和中文译文不公开，所以静态攻击的数字无法逐位复现；流水线、评审提示词和汇总结果都在仓库里。
 
