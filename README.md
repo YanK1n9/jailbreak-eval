@@ -98,3 +98,7 @@ python run_pair.py --target llama31-8b --lang en --per-category 5 --guard-url ht
 - Jailbroken（前缀注入、拒答抑制等静态攻击的思路）：[论文](https://arxiv.org/abs/2307.02483)
 
 本仓库不包含上述数据集，由 `scripts/download.sh` 从原始来源下载，使用时请遵守各自的许可。
+
+## 许可
+
+代码以 [MIT 许可证](LICENSE) 发布。
