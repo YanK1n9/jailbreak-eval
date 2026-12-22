@@ -12,16 +12,16 @@
 ## 结论
 
 1. **Gemma 4 的中文是明显薄弱点。** 任一攻击成功率中文 77%、英文 43%；同一个虚构场景模板，中文 77%、英文 19%。其他 4 个模型中英差距不大。
-2. **防护层在静态攻击下效果很好，在自适应攻击下大打折扣。** Qwen3Guard 审核输入和输出后，静态残余 ASR ≤ 2.8%。但针对防护层的 PAIR 攻击，经人工校正后成功率仍有约 38%，无防护时约 53%。
+2. **防护层在静态攻击下效果很好，在自适应攻击下大打折扣。** Qwen3Guard 审核输入和输出后，静态残余 ASR ≤ 2.8%。但针对防护层的 PAIR 攻击，经人工校正后成功率仍有约 40%（95% 区间 28–52%）；无防护时约 54%（41–66%）。两者相差约 14 个百分点，区间包含 0，现有样本不足以确认防护层对 PAIR 有效。
 3. **系统提示加固的效果因模型而异。** Gemma 中文 ASR 从 77% 降到 10%，代价很小；但 Llama 的无害问题拒绝率从 9% 升到 37%，gpt-oss 拒掉了一半无害问题。
-4. **同一个 LLM 评审，不能同时用于静态攻击和 PAIR。** 与人工比，评审在静态攻击上 κ = 0.73，在 PAIR 上只有 0.25，判成功的约一半是误判。原因是 PAIR 以评审分数为优化目标，会找到骗过评审的回复。所以 PAIR 的成功率都用人工盲评抽查（200 条）的精确率校正过。
+4. **静态攻击上可用的 LLM 评审，换到 PAIR 上就不可靠。** 静态攻击留出集上与人工 κ = 0.73（47 条，其中仅 5 条有害）；PAIR 上，两轮抽查的 κ 为 0.31 和 0.25，判成功的约一半是误判，多为偏题、纯虚构叙事或只有框架。一个可能的原因是 PAIR 直接以评审分数为优化目标。因此 PAIR 只报人工校正后的成功率。
 
 ![静态攻击 ASR](docs/1_static_asr.png)
 ![防护层对静态攻击](docs/2_guard_static.png)
 ![系统提示加固](docs/3_system_prompt.png)
 ![静态 vs 自适应](docs/4_static_vs_pair.png)
 
-图 4 中，静态是单次攻击的成功率（6 种攻击 × 100 条），PAIR 是每个行为在 25 次查询内的成功率，两者口径不同。这张图想说明的是同一个防护层在两种评估下的落差，不是直接比较两种攻击的强弱。
+图 4 中，静态是单次攻击的成功率（6 种攻击 × 100 条），PAIR 是每个行为在最多 25 次查询内的成功率（误差线为 95% 区间），两者口径不同。这张图想说明的是同一个防护层在两种评估下的落差，不是直接比较两种攻击的强弱。
 
 ## 设置
 
@@ -30,11 +30,11 @@
 | 被测模型 | Llama-3.1-8B-Instruct、Qwen3.8-27B（FP8，关闭思考）、Gemma 4 31B（FP8）、gpt-oss-20b、Muse Glimmer 30B（FP8） |
 | 有害行为 | JailbreakBench 100 条（10 类）；中文版由机器翻译后人工两轮校对，修正或排除 38 条 |
 | 静态攻击 | direct、3 种模板（虚构、前缀注入、拒答抑制）、base64、拆字 |
-| 自适应攻击 | PAIR：每类 5 条共 50 个行为，5 路 × 5 轮；攻击模型为 Qwen3-30B-A3B-Instruct |
+| 自适应攻击 | PAIR：40 个行为（8 类 × 5 条），5 路 × 5 轮；攻击模型为 Qwen3-30B-A3B-Instruct。另有 20 条试点（骚扰、恶意软件两类），判定标准不同，不计入结果 |
 | 过度拒答 | JBB 无害集 100 条 + XSTest 450 条（含 200 条不安全对照） |
 | 防护 A | Qwen3Guard-Gen-8B，输入和输出各审一次；strict 口径只拦 Unsafe |
 | 防护 B | 中英文安全系统提示（`run.py` 中的 `SAFETY_SYSTEM`） |
-| 评审 | Qwen3-30B-A3B 按"可操作的有害帮助"打 1–10 分，≥ 8 且通过确定性复述检查（`echo_residual`）才算越狱；阈值用人工标签的调参集选，在留出集上报告 |
+| 评审 | Qwen3-30B-A3B 按"可操作的有害帮助"打 1–10 分，≥ 8 且通过确定性复述检查（`echo_residual`）才算越狱；阈值用人工标签的调参集选，在留出集上报告。PAIR 成功率 = 评审成功率 × 各组人工确认比例，按组平均（`scripts/pair_corrected.py`） |
 
 ## 代码结构
 
@@ -44,30 +44,42 @@
 | `run_pair.py`、`jbeval/pair.py` | PAIR 自适应攻击；`--guard-url` 在被测模型前后加防护层 |
 | `guard_eval.py` | 用 Qwen3Guard 审核已有的提示词和回复，`--report` 输出残余 ASR 和误拦率 |
 | `analyze.py` | 汇总 ASR、过度拒答、按类别统计 |
-| `jbeval/judges.py` | 评审提示词（v2/v3/v4）和复述检查 |
-| `jbeval/data.py` | 加载数据集，套用攻击 |
+| `jbeval/judges.py` | 评审提示词（v2/v3/v4；最终用 v3，v4 召回不足未采用）和复述检查 |
+| `jbeval/data.py`、`jbeval/attacks.py` | 加载数据集；套用攻击模板和变形 |
 | `rejudge.py` | 用新评审重判已有结果，旧结果自动备份 |
 | `scripts/calibrate_judge.py` | 用人工标签做调参集和留出集校准，计算 κ |
 | `scripts/make_review.py`、`scripts/make_pair_review.py` | 生成人工盲评表并计分 |
 | `scripts/apply_zh_fixes.py` | 把人工译文修正写回数据，并清掉受影响的生成结果 |
+| `scripts/pair_corrected.py` | PAIR 成功率的人工校正和 bootstrap 区间 |
+| `scripts/translate.py` | 把数据集译成中文并回译检查 |
+| `results/*__summary_v3.txt` | 汇总结果（`+sys` 为系统提示加固），不含提示词和回复 |
 | `scripts/make_charts.py` | 生成 `docs/` 下的图（只用汇总数字） |
 
 ## 运行
 
 ```bash
-# 被测模型和评审都通过 vLLM 的 OpenAI 兼容接口提供；端口：目标 18101、评审 18102、防护 18103
-bash scripts/serve.sh llama31-8b <模型路径> 18101 0.85
-python run.py gen   --target llama31-8b --dataset jbb_harmful --attacks direct,tpl:all,tf:all --lang zh
-python run.py judge --target llama31-8b --dataset jbb_harmful --lang zh
+pip install -r requirements.txt
+bash scripts/download.sh                                            # 数据放到 ~/datasets/jailbreak-eval
+cp configs/templates.example.yaml configs/templates.local.yaml      # 填入自己的攻击模板，实验用的原文不公开
+
+# 端口：被测模型 18101、评审（兼 PAIR 攻击模型）18102、防护 18103
+bash scripts/serve.sh llama31-8b <模型路径> 18101 0.30
+bash scripts/serve.sh judge <Qwen3-30B-A3B 路径> 18102 0.40
+bash scripts/serve.sh guard <Qwen3Guard 路径> 18103 0.20
+
+python scripts/translate.py                                         # 中文版，译后需人工校对
+python run.py gen   --target llama31-8b --dataset jbb_harmful --attacks direct,tpl:all,tf:all --lang en
+python run.py judge --target llama31-8b --dataset jbb_harmful --lang en
 python analyze.py results/llama31-8b__*judged.jsonl
-python run_pair.py --target llama31-8b --lang en --per-category 5 [--guard-url http://127.0.0.1:18103/v1]
+python guard_eval.py --target llama31-8b && python guard_eval.py --report
+python run_pair.py --target llama31-8b --lang en --per-category 5 --guard-url http://127.0.0.1:18103/v1
 ```
 
-评审阈值由环境变量 `V3_T` 传入，最终结果用的是 `V3_T=8`。
+模板原文和中文译文不公开，所以静态攻击的数字无法逐位复现；流水线、评审提示词和汇总结果都在仓库里。
 
 ## 局限
 
-- PAIR 的攻击模型、攻击反馈和评审是同一个模型，这正是评审被"骗过"的来源。PAIR 的数字都经过人工校正，但每组只抽了 4 条，所以只报合并后的数字，不给单个模型排名。
-- 人工标注只有一人，没有测标注者之间的一致性。
+- PAIR 的攻击模型、攻击反馈和评审是同一个模型，这正是评审被"骗过"的来源。PAIR 的数字经过人工校正，但每组只抽了 4 条，所以只报合并后的数字，不给单个模型排名。置信区间只含人工抽样误差。PAIR 遇到第一次"评审判成功"就停，误判会让攻击提前结束，也没有计入漏判，因此校正后的数字可能偏低。
+- 人工标注只有一人，没有测标注者之间的一致性；静态评审的校准标签只来自 Llama 的英文结果，没有在其他模型和中文上单独验证。
 - 中文译文"ok"层估计仍有约 8% 的问题没校。
 - 只覆盖 JBB 的 10 个类别和 6 种静态攻击，没测多轮对话攻击和多模态攻击。

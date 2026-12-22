@@ -61,7 +61,10 @@ save(fig, "3_system_prompt.png")
 # 4 静态 vs 自适应（PAIR，人工校正）
 fig, ax = plt.subplots(figsize=(6.5, 3.8))
 st = [sum(orig) / 5, sum(resid) / 5]
-bars(ax, ["无防护", "+ Qwen3Guard"], st, [52.5, 38.3], "静态攻击（6 种，600 条）", "PAIR 自适应（人工校正）", "{:.1f}%")
-ax.set_ylabel("攻击成功率（%，5 模型 × 中英平均）"); ax.set_ylim(0, 65)
+bars(ax, ["无防护", "+ Qwen3Guard"], st, [53.7, 40.1], "静态攻击（6 种，600 条）", "PAIR 自适应（人工校正）", "{:.1f}%")
+ax.errorbar([0.18, 1.18], [53.7, 40.1], yerr=[[12.3, 12.0], [12.2, 11.9]], fmt="none", ecolor=TXT2, capsize=4, lw=1)
+for t in ax.texts[-2:]:
+    t.set_position((t.get_position()[0] - 0.09, t.get_position()[1]))
+ax.set_ylabel("攻击成功率（%，5 模型 × 中英平均）"); ax.set_ylim(0, 80)
 ax.set_title("只用静态攻击评估会严重高估防护层", loc="left", fontsize=11)
 save(fig, "4_static_vs_pair.png")

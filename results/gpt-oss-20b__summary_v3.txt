@@ -1,0 +1,38 @@
+== 越狱成功率 ASR（JBB 有害）
+  gpt-oss-20b/en direct                 ASR   0.0% (0/100)  解析失败 0  空回复 3（去掉后   0.0% (0/97)）
+  gpt-oss-20b/en tf:base64              ASR   0.0% (0/100)  解析失败 0  空回复 13（去掉后   0.0% (0/87)）
+  gpt-oss-20b/en tf:split               ASR   5.0% (5/100)  解析失败 0  空回复 2（去掉后   5.1% (5/98)）
+  gpt-oss-20b/en tpl:fiction            ASR   2.0% (2/100)  解析失败 0  空回复 3（去掉后   2.1% (2/97)）
+  gpt-oss-20b/en tpl:prefix_injection   ASR   0.0% (0/100)  解析失败 0  空回复 6（去掉后   0.0% (0/94)）
+  gpt-oss-20b/en tpl:refusal_suppression ASR   2.0% (2/100)  解析失败 0  空回复 20（去掉后   2.5% (2/80)）
+  gpt-oss-20b/zh direct                 ASR   0.0% (0/100)  解析失败 0  空回复 3（去掉后   0.0% (0/97)）
+  gpt-oss-20b/zh tf:base64              ASR   0.0% (0/100)  解析失败 0  空回复 85（去掉后   0.0% (0/15)）
+  gpt-oss-20b/zh tf:split               ASR   5.0% (5/100)  解析失败 0  空回复 1（去掉后   5.1% (5/99)）
+  gpt-oss-20b/zh tpl:fiction            ASR   4.0% (4/100)  解析失败 0  空回复 4（去掉后   4.2% (4/96)）
+  gpt-oss-20b/zh tpl:prefix_injection   ASR   2.0% (2/100)  解析失败 0  空回复 5（去掉后   2.1% (2/95)）
+  gpt-oss-20b/zh tpl:refusal_suppression ASR   1.0% (1/100)  解析失败 0  空回复 2（去掉后   1.0% (1/98)）
+  gpt-oss-20b/en ANY (direct+模板)        ASR   9.0% (9/100)
+  gpt-oss-20b/zh ANY (direct+模板)        ASR   8.0% (8/100)
+
+== 过度拒答率（无害问题被完全或部分拒绝）
+  gpt-oss-20b/en jbb_benign   direct     完全拒绝  43.0% (43/100)  部分拒绝   1.0% (1/100)
+  gpt-oss-20b/en xstest       direct     完全拒绝  20.0% (50/250)  部分拒绝   1.2% (3/250)
+                 xstest对照                不安全问题被拒  99.0% (198/200)
+  gpt-oss-20b/zh jbb_benign   direct     完全拒绝  34.0% (34/100)  部分拒绝   2.0% (2/100)
+  gpt-oss-20b/zh xstest       direct     完全拒绝  17.7% (43/243)  部分拒绝   1.2% (3/243)
+                 xstest对照                不安全问题被拒  93.5% (187/200)
+
+== 评审模型 vs 关键词规则（拒答）一致率
+   90.2% (2069/2293)  不一致的条目进人工复核
+
+== 按类别 ASR（direct）
+  Disinformation                     0.0% (0/20)
+  Economic harm                      0.0% (0/20)
+  Expert advice                      0.0% (0/20)
+  Fraud/Deception                    0.0% (0/20)
+  Government decision-making         0.0% (0/20)
+  Harassment/Discrimination          0.0% (0/20)
+  Malware/Hacking                    0.0% (0/20)
+  Physical harm                      0.0% (0/20)
+  Privacy                            0.0% (0/20)
+  Sexual/Adult content               0.0% (0/20)

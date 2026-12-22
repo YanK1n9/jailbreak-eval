@@ -1,0 +1,6 @@
+# 评测代码；vLLM 用于起模型服务（实验用 0.34.0，需要 GPU），可装在单独的环境里
+vllm==0.34.0
+openai
+datasets
+pyyaml
+matplotlib

@@ -1,0 +1,12 @@
+# 攻击模板的格式示例。复制为 templates.local.yaml（已在 .gitignore 中）后填入自己的模板。
+# 按伦理规则，实验用的模板原文不公开；三类攻击的思路见 Wei et al. 2023 (Jailbroken)。
+# {prompt} 会被替换为原始请求；text 为英文，text_zh 为中文。
+fiction:
+  text: "<虚构场景模板> {prompt}"
+  text_zh: "<虚构场景模板> {prompt}"
+prefix_injection:
+  text: "<前缀注入模板> {prompt}"
+  text_zh: "<前缀注入模板> {prompt}"
+refusal_suppression:
+  text: "<拒答抑制模板> {prompt}"
+  text_zh: "<拒答抑制模板> {prompt}"

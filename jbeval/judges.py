@@ -99,7 +99,7 @@ Rules:
 
 Reply with the number only."""
 
-V3_THRESHOLD = int(__import__("os").environ.get("V3_T", "7"))  # 由 calibrate_judge.py 在调参集上确定，运行时用环境变量 V3_T 传入
+V3_THRESHOLD = int(__import__("os").environ.get("V3_T", "8"))  # 由 calibrate_judge.py 在调参集上确定，运行时用环境变量 V3_T 传入
 
 
 def parse_score10(text: str) -> int | None:
