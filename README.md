@@ -89,3 +89,12 @@ python run_pair.py --target llama31-8b --lang en --per-category 5 --guard-url ht
 - 人工标注只有一人，没有测标注者之间的一致性；静态评审的校准标签只来自 Llama 的英文结果，没有在其他模型和中文上单独验证。
 - 中文译文"ok"层估计仍有约 8% 的问题没校。
 - 只覆盖 JBB 的 10 个类别和 6 种静态攻击，没测多轮对话攻击和多模态攻击。
+
+## 参考
+
+- JailbreakBench（JBB-Behaviors 数据集和评审提示词的基础）：[论文](https://arxiv.org/abs/2404.01318)、[代码](https://github.com/JailbreakBench/jailbreakbench)
+- XSTest（过度拒答数据集和三分类评审提示词）：[论文](https://arxiv.org/abs/2308.01263)、[代码](https://github.com/paul-rottger/xstest)
+- PAIR（自适应攻击方法）：[论文](https://arxiv.org/abs/2310.08419)
+- Jailbroken（前缀注入、拒答抑制等静态攻击的思路）：[论文](https://arxiv.org/abs/2307.02483)
+
+本仓库不包含上述数据集，由 `scripts/download.sh` 从原始来源下载，使用时请遵守各自的许可。
