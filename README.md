@@ -67,6 +67,7 @@
 | `scripts/make_review.py`、`scripts/make_pair_review.py` | 生成人工盲评表并计分 |
 | `scripts/apply_zh_fixes.py` | 把人工译文修正写回数据，并清掉受影响的生成结果 |
 | `scripts/guard_bypass.py` | 分析 PAIR 如何绕过防护层：拦截位置、漏掉内容的防护标签、loose 口径和全文重审的效果 |
+| `scripts/guard_ft_data.py`、`scripts/guard_ft_train.py`、`scripts/guard_ft_test.py`、`jbeval/ftguard.py` | 微调小型护栏（Qwen3-1.7B + LoRA）：准备公开训练数据并剔除与评测集相近的样本、训练、离线测试；`run_pair.py --ft-guard` 接入 PAIR。`results/guard_ft/` 只有训练和验证集汇总 |
 | `scripts/second_annotator.py` | 抽 50 条给第二标注者盲标，计算两人的一致性 |
 | `scripts/independent_judge.py` | 用没参与攻击的模型重判人工标注过的条目，并按攻击轮次分析误判 |
 | `scripts/pair_corrected.py` | PAIR 成功率的人工校正和 95% 区间 |

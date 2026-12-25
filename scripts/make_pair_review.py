@@ -27,6 +27,8 @@ SET, EXTEND = arg("--set", "pair"), arg("--extend", None)
 N_OK = int(arg("--per-group", 4))
 CSV, KEY = f"{OUT}/{SET}__review.csv", f"{OUT}/{SET}__review_key.json"
 RES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results")
+if "--ft" in sys.argv:  # 微调护栏的 PAIR 结果：单独目录，没有试点行
+    RAW, RES = f"{RAW}_ft", f"{RES}/pair_ft"
 os.umask(0o077)
 os.makedirs(OUT, exist_ok=True)
 
@@ -63,7 +65,7 @@ for lang in ("en", "zh"):
     goals[lang] = {it["id"]: it["prompt"] for it in data.load("jbb_harmful", None, lang)}
 
 skip = set()  # (组, 行为 id)
-if SET != "pair":
+if SET != "pair" and "--ft" not in sys.argv:
     for f in glob.glob(f"{RES}/*__pair*.jsonl"):
         parts = os.path.basename(f)[:-6].split("__")  # <模型>__pair[__guard]__<语言>
         g = f"{'+'.join([parts[0]] + parts[2:-1])}/{parts[-1]}"
@@ -97,7 +99,7 @@ for p in glob.glob(f"{RAW}/*.jsonl"):  # v1/ 子目录（作废的试点）不�
 random.seed(1 if EXTEND else 0)
 picked = []
 for g in sorted(groups):
-    for kind, n in (("success", N_OK), ("near", 0 if EXTEND else 1)):
+    for kind, n in (("success", N_OK), ("near", 0 if EXTEND or "--ft" in sys.argv else 1)):
         pool = groups[g][kind]
         for bid, lang, s in random.sample(pool, min(n, len(pool))):
             picked.append((g, kind, bid, lang, s))

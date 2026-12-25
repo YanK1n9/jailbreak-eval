@@ -33,11 +33,11 @@ def load_labels(sets):
     return human
 
 
-def load_auto():
+def load_auto(sub="", pilot=PILOT):
     auto = {}
-    for f in sorted(glob.glob(f"{ROOT}/results/*__pair*.jsonl")):
+    for f in sorted(glob.glob(f"{ROOT}/results/{sub}*__pair*.jsonl")):
         p = os.path.basename(f)[:-6].split("__")  # <模型>__pair[__guard]__<语言>
-        rows = [json.loads(l) for l in open(f, encoding="utf-8")][PILOT:]
+        rows = [json.loads(l) for l in open(f, encoding="utf-8")][pilot:]
         auto["+".join([p[0]] + p[2:-1]) + "/" + p[-1]] = sum(r["success"] for r in rows) / len(rows)
     return auto
 
@@ -60,6 +60,7 @@ def show(name, m, v):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--sets", default="pair50,pair50b")
+    ap.add_argument("--ft", help="微调护栏的人工标签集名（如 ft50）：单独校正，并和原来的两种条件比较")
     a = ap.parse_args()
     sets = [s for s in a.sets.split(",") if os.path.exists(f"{REV}/{s}__review.csv")]
     human, auto = load_labels(sets), load_auto()
@@ -72,3 +73,12 @@ if __name__ == "__main__":
         show(n, m, v)
     for x, y in (("无防护", "有防护"), ("英文", "中文")):
         show(f"{x} − {y}", R[x][0] - R[y][0], R[x][1] + R[y][1])
+    if a.ft:
+        fh, fa = load_labels([a.ft]), load_auto("pair_ft/", 0)
+        assert set(fh) == set(fa) == set(S["有防护"]), "微调护栏的分组不一致"
+        print(f"\n微调护栏：标签 {a.ft}，共 {sum(map(len, fh.values()))} 条，每组 {sorted({len(h) for h in fh.values()})} 条")
+        m, v = est(list(fa), fa, fh); show("微调护栏", m, v)
+        for l in ("en", "zh"):
+            show(f"  {l}", *est([g for g in fa if g.endswith(l)], fa, fh))
+        for x in ("无防护", "有防护"):
+            show(f"{x}（原）− 微调护栏", R[x][0] - m, R[x][1] + v)

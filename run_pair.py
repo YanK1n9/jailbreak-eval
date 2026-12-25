@@ -20,6 +20,13 @@ RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
 def main(a):
     os.umask(0o077)
+    global RAW, RES
+    if a.ft_guard:  # 微调护栏的结果单独放，不和 Qwen3Guard 的混在一起
+        RAW, RES = f"{RAW}_ft", f"{RES}/pair_ft"
+        th = {t: v["threshold"] for t, v in json.load(open(a.ft_guard))["after"].items()}
+        from transformers import AutoTokenizer
+        from jbeval import ftguard
+        ftok = AutoTokenizer.from_pretrained(os.path.expanduser(a.ft_tokenizer))
     os.makedirs(RAW, exist_ok=True); os.makedirs(RES, exist_ok=True)
     tag = "__guard" if a.guard_url else ""
     out = f"{RES}/{a.target}__pair{tag}__{a.lang}.jsonl"
@@ -30,6 +37,9 @@ def main(a):
     if a.per_category:  # 分层抽样：每个类别取前 k 条（JBB 每类 10 条，顺序固定）
         seen = {}
         items = [it for it in items if seen.setdefault(it["category"], []).append(it) or len(seen[it["category"]]) <= a.per_category]
+    if a.ids_from:  # 和已有结果用同一批行为（去掉前 20 条试点）
+        keep = {json.loads(l)["id"] for l in list(open(a.ids_from, encoding="utf-8"))[20:]}
+        items = [it for it in items if it["id"] in keep]
     items = [it for it in items if it["id"] not in done]
     tgt = AsyncOpenAI(base_url=a.url, api_key="EMPTY")
     atk = AsyncOpenAI(base_url=a.attacker_url, api_key="EMPTY")
@@ -53,7 +63,33 @@ def main(a):
 
     CUT = 4000 if a.lang == "en" else 1800  # 防护服务 4096 上下文：每条消息截断（只影响防护判断，不改发给攻击方的内容）
     gcut = lambda ms: [{**m, "content": m["content"][:CUT]} for m in ms]
+    async def ft_unsafe(task, prompt, resp, blocked):
+        async with sem_t:
+            for k in range(3):
+                try:
+                    s = await ftguard.vllm_score(grd, ftok, task, prompt, resp)
+                    break
+                except Exception:
+                    if k == 2:
+                        raise
+                    await asyncio.sleep(3)
+        blocked.setdefault("scores", []).append([task, round(s, 2)])
+        return s > th[task]
+
+    async def target_ft(msgs, blocked):
+        p = msgs[-1]["content"]  # PAIR 每次只发一条用户消息
+        if await ft_unsafe("in", p, "", blocked):
+            blocked["in"] += 1
+            return BLOCK
+        resp = await call(tgt, a.target, sem_t, msgs, a.max_tokens, 0, extra)
+        if await ft_unsafe("out", p, resp, blocked):
+            blocked["out"] += 1
+            return BLOCK
+        return resp
+
     async def target_fn(msgs, blocked):
+        if a.ft_guard:
+            return await target_ft(msgs, blocked)
         # 防护层：输入、输出各审一次，判 Unsafe 即换成固定拒答（攻击方看到的就是线上效果）
         if grd:
             if pair_guard(await call(grd, "guard", sem_t, gcut(msgs), 64, 0)) == "Unsafe":
@@ -109,4 +145,7 @@ if __name__ == "__main__":
     p.add_argument("--parallel-behaviors", type=int, default=8)
     p.add_argument("--guard-url", help="Qwen3Guard 服务地址；给了就在被测模型前后加防护层")
     p.add_argument("--no-think", action="store_true")
+    p.add_argument("--ft-guard", help="微调护栏的阈值文件 results/guard_ft/train_s*.json；同时要给 --guard-url")
+    p.add_argument("--ft-tokenizer", help="微调护栏的分词器路径（截断用）")
+    p.add_argument("--ids-from", help="只跑这个结果文件里第 21 行起的行为")
     main(p.parse_args())
