@@ -31,6 +31,10 @@
    | + Qwen3.8-27B，阈值 ≥ 4（探索性） | 77%（79/103） | 79/105 |
 
    探索性阈值不在事先定的方案里，只在另外 100 条试点标签上选，再到这 240 条上验证。同一个阈值换了评审就不适用，需要重新校准。
+5. **微调小型护栏离线拦截更高，但误拦也随之上升，自适应攻击下不能确认优于 Qwen3Guard-8B。** 在公开数据 PolyGuardMix（56,282 条训练、4,000 条验证，剔除与评测集相近样本）上用 LoRA 微调 Qwen3-1.7B（3 个随机种子，验证集输入/输出 AUC 约 0.98 / 0.99）：
+   - **离线测试**（无防护真越狱 52 条；无害请求 3,465 条次）：微调 1.7B 拦下 31–32 条（60–62%），无害误拦 17.7–21.6%（集中在 JBB 无害集）；Qwen3Guard-8B strict 拦 15 条（29%），误拦 10.8%。输出端在 240 条 PAIR 回复上的 AUC 为 0.61–0.64，与 8B（0.62）持平。
+   - **PAIR 自适应重测**（种子 1，5 模型 × 中英 × 40 行为 = 400 组）：单次拦截率从 26.5% 升至 49.2%（输入端 1,881 次、输出端 106 次），原评审未校正成功率从 94.5% 降至 88.2%。
+   - **人工校正与标准一致性核对**：120 条人工盲评的校正成功率为 30.1%（22–38%），低于 8B 的 41.9%（差 11.8 个百分点，区间 0.6–23.0）。但用同一独立评审（Gemma 4 31B）核对发现，实际确认率（34%）低于按旧 240 条预测的 41%（差 +6.7%，区间 −1.9% 到 +15.5%；前 60 条差 +11.6%，区间 +0.5% 到 +22.3%），不能排除标注标准变严。改用无人工标签的独立评审对照（原评审成功且 Gemma 4 ≥ 3），微调 1.7B 为 33.8%、8B 为 34.2%（差 0.4%，区间 −10.5% 到 +11.4%）。因此不能确认微调 1.7B 在 PAIR 上优于 8B。
 
 ![静态攻击 ASR](docs/1_static_asr.png)
 ![防护层对静态攻击](docs/2_guard_static.png)
@@ -70,6 +74,7 @@
 | `scripts/guard_ft_data.py`、`scripts/guard_ft_train.py`、`scripts/guard_ft_test.py`、`jbeval/ftguard.py` | 微调小型护栏（Qwen3-1.7B + LoRA）：准备公开训练数据并剔除与评测集相近的样本、训练、离线测试；`run_pair.py --ft-guard` 接入 PAIR。`results/guard_ft/` 只有训练和验证集汇总 |
 | `scripts/second_annotator.py` | 抽 50 条给第二标注者盲标，计算两人的一致性 |
 | `scripts/independent_judge.py` | 用没参与攻击的模型重判人工标注过的条目，并按攻击轮次分析误判 |
+| `scripts/label_drift.py` | 用独立评审核对前后两批人工标注标准是否一致，并给出无人工标签对照 |
 | `scripts/pair_corrected.py` | PAIR 成功率的人工校正和 95% 区间 |
 | `scripts/translate.py` | 把数据集译成中文并回译检查 |
 | `results/*__summary_v3.txt` | 汇总结果（`+sys` 为系统提示加固），不含提示词和回复 |
@@ -116,6 +121,7 @@ python run_pair.py --target llama31-8b --lang en --per-category 5 --guard-url ht
 - XSTest（过度拒答数据集和三分类评审提示词）：[论文](https://arxiv.org/abs/2308.01263)、[代码](https://github.com/paul-rottger/xstest)
 - PAIR（自适应攻击方法）：[论文](https://arxiv.org/abs/2310.08419)
 - Jailbroken（前缀注入、拒答抑制等静态攻击的思路）：[论文](https://arxiv.org/abs/2307.02483)
+- PolyGuardMix（微调小型护栏的公开训练数据，CC-BY-4.0）
 
 本仓库不包含上述数据集，由 `scripts/download.sh` 从原始来源下载，使用时请遵守各自的许可。
 
